@@ -905,6 +905,15 @@ unsigned char *arith_compress_to(const unsigned char *in,  unsigned int in_size,
     int no_size = order & X_NOSZ;
     int do_ext  = order & X_EXT;
 
+#ifndef HAVE_LIBBZ2
+    // X_EXT asks for bzip2, which isn't compiled in.  Use the built-in
+    // arithmetic coder instead, as we already fall back to X_CAT when
+    // bzip2 doesn't help.  The flags in out[0] say what was used, so the
+    // output decodes in any build.
+    order &= ~X_EXT;
+    do_ext = 0;
+#endif
+
     out[0] = order;
     c_meta_len = 1;
 
@@ -964,11 +973,6 @@ unsigned char *arith_compress_to(const unsigned char *in,  unsigned int in_size,
         if (BZ_OK != BZ2_bzBuffToBuffCompress((char *)out+c_meta_len, out_size,
                                               (char *)in, in_size, 9, 0, 30))
             *out_size = in_size; // Didn't fit with bz2; force X_CAT below instead
-#else
-        fprintf(stderr, "Htscodecs has been compiled without libbz2 support\n");
-        free(out);
-        *out_size = 0;
-        return NULL;
 #endif
 
 //      // lzma doesn't help generally, at least not for the name tokeniser
